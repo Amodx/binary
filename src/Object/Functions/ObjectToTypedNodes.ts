@@ -13,6 +13,11 @@ export class ObjectToTypedNodes {
       const value = obj[key];
       this._name = key;
 
+      if (typeof value == "undefined" || value === null) {
+        node.value[key] = this._addPrimitive(value);
+        continue;
+      }
+
       if (value instanceof TypedNode) {
         node.value[key] = value;
         continue;
@@ -22,10 +27,16 @@ export class ObjectToTypedNodes {
         node.value[key] = this._addPrimitive(value);
         continue;
       }
-      if (value instanceof ArrayBuffer || value instanceof SharedArrayBuffer) {
+
+      if (
+        value instanceof ArrayBuffer ||
+        (typeof SharedArrayBuffer !== "undefined" &&
+          value instanceof SharedArrayBuffer)
+      ) {
         node.value[key] = this._addPrimitive(value);
         continue;
       }
+
       if (
         value instanceof Blob ||
         (typeof File !== "undefined" && value instanceof File)
@@ -50,6 +61,11 @@ export class ObjectToTypedNodes {
   static _traverseArray(array: any) {
     const node = TypedNodes.array(<any[]>[]);
     for (const value of array) {
+      if (typeof value == "undefined" || value === null) {
+        node.value.push(this._addPrimitive(value));
+        continue;
+      }
+
       if (value instanceof TypedNode) {
         node.value.push(value);
         continue;
@@ -77,6 +93,9 @@ export class ObjectToTypedNodes {
   }
 
   static _addPrimitive(node: any) {
+    if (node === null) {
+      return TypedNodes.null();
+    }
     if (typeof node == "string") {
       return TypedNodes.string(node);
     }
@@ -89,14 +108,18 @@ export class ObjectToTypedNodes {
     if (typeof node == "undefined") {
       return TypedNodes.undefined();
     }
-    if (node instanceof ArrayBuffer || node instanceof SharedArrayBuffer) {
+    if (
+      node instanceof ArrayBuffer ||
+      (typeof SharedArrayBuffer !== "undefined" &&
+        node instanceof SharedArrayBuffer)
+    ) {
       return TypedNodes.arrayBuffer(node);
     }
     if (ArrayBuffer.isView(node)) {
       if (TypedArrayClassRecord.has((node as any).constructor)) {
         return TypedNodes.typedArray(
           TypedArrayClassRecord.get((node as any).constructor)!,
-          node as any
+          node as any,
         );
       }
     }

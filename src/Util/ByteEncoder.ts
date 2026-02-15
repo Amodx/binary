@@ -1,5 +1,5 @@
-import { BinaryNumberTypes, MappedByteCounts } from "../Constants/BinaryTypes";
-import { ByteDataSet } from "./ByteDataSet";
+import { BinaryNumberTypes, MappedByteCounts } from "../Constants/BinaryTypes.js";
+import { ByteDataSet } from "./ByteDataSet.js";
 
 export class ByteEncoder {
   static view = new DataView(new ArrayBuffer(8));

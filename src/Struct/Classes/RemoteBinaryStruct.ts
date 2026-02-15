@@ -7,8 +7,8 @@ export class RemoteBinaryStruct extends BinraryStructBase {
   }
   init(data: BinaryStructData) {
     this.structData = data;
-    this.data = new DataView(data.buffer);
-    this.index = new DataView(data.indexBuffer);
+    this.data = new DataView<any>(data.buffer);
+    this.index = new DataView<any>(data.indexBuffer);
     this.indexMap = data.indexMap;
     this.structArrayIndexes = data.structArrayIndexes;
     this.structSize = data.structSize;

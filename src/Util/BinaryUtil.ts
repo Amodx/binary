@@ -1,6 +1,6 @@
-import { ByteDataGet } from "./ByteDataGet";
-import { BinaryNumberTypes, MappedByteCounts } from "../Constants/BinaryTypes";
-import { ByteDataSet } from "../Util/ByteDataSet";
+import { ByteDataGet } from "./ByteDataGet.js";
+import { BinaryNumberTypes, MappedByteCounts } from "../Constants/BinaryTypes.js";
+import { ByteDataSet } from "../Util/ByteDataSet.js";
 
 export class BinaryUtil {
   static setTypedNumber(

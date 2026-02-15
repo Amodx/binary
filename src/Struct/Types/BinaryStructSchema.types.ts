@@ -19,6 +19,7 @@ export type BinaryTypedNumberProperty = {
   numberType: BinaryNumberTypes;
   default?: number;
 };
+
 export type BinaryTypedVector2Property = {
   id: string;
   type: "vector-2";

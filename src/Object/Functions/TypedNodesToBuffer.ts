@@ -52,6 +52,10 @@ export class TypedNodesToBuffer {
     const array = data.value;
 
     for (const node of array) {
+      if (typeof node.value == "undefined" || node.value === null) {
+        this._tokenizePrimiives(node);
+        continue;
+      }
       if (
         typeof node.value == "object" &&
         !Array.isArray(node.value) &&
@@ -92,12 +96,15 @@ export class TypedNodesToBuffer {
       this._addToken(BinaryNumberTypes.Uint8, node.value ? 0 : 1);
       return;
     }
+    if (node.value == null) {
+      this._addMarker(BinaryObjectMarkers.Null);
+      return;
+    }
     if (typeof node.value == "undefined") {
       this._addMarker(BinaryObjectMarkers.Undefined);
       return;
     }
     if (node.marker == BinaryObjectMarkers.ArrayBuffer) {
-
       this._addMarker(BinaryObjectMarkers.ArrayBuffer);
       const view = new Uint8Array(node.value as ArrayBuffer);
       this._addToken(BinaryNumberTypes.Uint32, view.length);
@@ -141,10 +148,7 @@ export class TypedNodesToBuffer {
     ) {
       this._traverseObj(node);
     }
-    if (
-      node.marker == BinaryObjectMarkers.Array &&
-      Array.isArray(node.value)
-    ) {
+    if (node.marker == BinaryObjectMarkers.Array && Array.isArray(node.value)) {
       this._traverseArray(node);
     }
   }

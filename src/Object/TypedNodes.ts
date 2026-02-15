@@ -66,8 +66,12 @@ export class TypedNodes {
     return new TypedNode<undefined>(BinaryObjectMarkers.Undefined, undefined);
   }
 
+  static null() {
+    return new TypedNode<null>(BinaryObjectMarkers.Null, null);
+  }
+
   static arrayBuffer(value: ArrayBuffer|SharedArrayBuffer) {
-    return new TypedNode<ArrayBuffer>(BinaryObjectMarkers.ArrayBuffer, value);
+    return new TypedNode<ArrayBuffer>(BinaryObjectMarkers.ArrayBuffer, value as any);
   }
 
   static typedArray(

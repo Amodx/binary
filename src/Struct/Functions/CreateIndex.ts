@@ -116,7 +116,7 @@ export function CreateIndex(
 [Build Index]
 */
   const indexSize = schema.size * PropertyIndexSize;
-  let indexBuffer = new ArrayBuffer(indexSize);
+  let indexBuffer: ArrayBuffer | SharedArrayBuffer = new ArrayBuffer(indexSize);
   if (shared) {
     indexBuffer = new SharedArrayBuffer(indexSize);
   }

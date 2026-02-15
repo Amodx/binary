@@ -1,5 +1,5 @@
-import { BinaryNumberTypes } from "../Constants/BinaryTypes";
-import { TypedArrayClasses } from "./TypedArrays";
+import { BinaryNumberTypes } from "../Constants/BinaryTypes.js";
+import { TypedArrayClasses } from "./TypedArrays.js";
 
 export const TypedArrayClassMap: Record<BinaryNumberTypes, TypedArrayClasses> =
   {

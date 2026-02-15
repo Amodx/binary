@@ -1,4 +1,4 @@
-import type { TypedArrays } from "../../Util/TypedArrays";
+import type { TypedArrays } from "../../Util/TypedArrays.js";
 import { BinaryObjectMarkers } from "../Constants/BinaryObjectMarkers.js";
 import {
   BinaryNumberTypes,
@@ -6,8 +6,8 @@ import {
   MappedByteCounts,
 } from "../../Constants/BinaryTypes.js";
 import { TypedNode } from "../Classes/TypedNode.js";
-import { ByteDataGet } from "../../Util/ByteDataGet";
-import { TypedArrayCreate } from "../../Util/TypedArrayCreate";
+import { ByteDataGet } from "../../Util/ByteDataGet.js";
+import { TypedArrayCreate } from "../../Util/TypedArrayCreate.js";
 
 export class BufferToObject {
   static _mode: "object" | "type-node" | "json" = "object";
@@ -128,7 +128,16 @@ export class BufferToObject {
       }
       return ByteCounts.Uint8 + index;
     },
- 
+    [BinaryObjectMarkers.Null]: (dv, index) => {
+      if (this._mode != "type-node") {
+        this._assign(null);
+      } else {
+        this._assign(
+          this._newTypedNode(BinaryObjectMarkers.Null, null)
+        );
+      }
+      return ByteCounts.Uint8 + index;
+    },
     [BinaryObjectMarkers.Int8]: (dv, index) => {
       const value = ByteDataGet[BinaryNumberTypes.Int8](dv, index + 1);
       if (this._mode != "type-node") {
@@ -251,7 +260,8 @@ export class BufferToObject {
         dv,
         index + 1
       ) as BinaryNumberTypes;
-      if (type === undefined) throw new Error(`Not a valid type for a typed array ${type}`);
+      if (type === undefined)
+        throw new Error(`Not a valid type for a typed array ${type}`);
       const length = ByteDataGet[BinaryNumberTypes.Uint32](dv, index + 2);
       index += ByteCounts.Uint8 * 2 + ByteCounts.Uint32;
       let array: TypedArrays | number[];
@@ -278,9 +288,7 @@ export class BufferToObject {
       if (this._mode != "type-node") {
         this._assign(Blob);
       } else {
-        this._assign(
-          this._newTypedNode(BinaryObjectMarkers.Blob, undefined)
-        );
+        this._assign(this._newTypedNode(BinaryObjectMarkers.Blob, undefined));
       }
       return ByteCounts.Uint8 + index;
     },
@@ -335,18 +343,18 @@ export class BufferToObject {
     byteOffSetEnd = 0
   ): T {
     this._mode = "object";
-    let legnth;
+    let byteEnd;
 
     if (byteOffSetEnd == 0) {
-      legnth = buffer.byteLength;
+      byteEnd = buffer.byteLength;
     } else {
-      legnth = byteOffSetEnd;
+      byteEnd = byteOffSet + byteOffSetEnd;
     }
     const dv = new DataView(buffer);
     this._objCount = 0;
     let index = byteOffSet;
     let markType: BinaryObjectMarkers = BinaryObjectMarkers.Object;
-    while (index < legnth) {
+    while (index < byteEnd) {
       markType = ByteDataGet[BinaryNumberTypes.Uint8](
         dv,
         index
@@ -356,20 +364,24 @@ export class BufferToObject {
     return <T>this._cobj;
   }
 
-  static toJSON<T>(buffer: ArrayBufferLike, byteOffSet = 0, byteOffSetEnd = 0): T {
+  static toJSON<T>(
+    buffer: ArrayBufferLike,
+    byteOffSet = 0,
+    byteOffSetEnd = 0
+  ): T {
     this._mode = "json";
-    let legnth;
+    let byteEnd;
 
     if (byteOffSetEnd == 0) {
-      legnth = buffer.byteLength;
+      byteEnd = buffer.byteLength;
     } else {
-      legnth = byteOffSetEnd;
+      byteEnd = byteOffSet + byteOffSetEnd;
     }
     const dv = new DataView(buffer);
     this._objCount = 0;
     let index = byteOffSet;
     let markType: BinaryObjectMarkers = BinaryObjectMarkers.Object;
-    while (index < legnth) {
+    while (index < byteEnd) {
       markType = ByteDataGet[BinaryNumberTypes.Uint8](
         dv,
         index
@@ -386,12 +398,12 @@ export class BufferToObject {
     byteOffSetEnd = 0
   ): T {
     this._mode = "type-node";
-    let legnth;
+    let byteEnd;
 
     if (byteOffSetEnd == 0) {
-      legnth = buffer.byteLength;
+      byteEnd = buffer.byteLength;
     } else {
-      legnth = byteOffSetEnd;
+      byteEnd = byteOffSet + byteOffSetEnd;
     }
 
     this._mode = "object";
@@ -400,7 +412,7 @@ export class BufferToObject {
     this._objCount = 0;
     let index = byteOffSet;
     let markType: BinaryObjectMarkers = BinaryObjectMarkers.Object;
-    while (index < legnth) {
+    while (index < byteEnd) {
       markType = ByteDataGet[BinaryNumberTypes.Uint8](
         dv,
         index

@@ -1,4 +1,4 @@
-import { BinaryNumberTypes } from "../../Constants/BinaryTypes";
+import { BinaryNumberTypes } from "../../Constants/BinaryTypes.js";
 export enum BinaryObjectMarkers {
   Name,
   Object,
@@ -23,6 +23,7 @@ export enum BinaryObjectMarkers {
   TypedArray,
   Json,
   Blob,
+  Null
 }
 
 export const MappedMarkertoPrimitive: Partial<

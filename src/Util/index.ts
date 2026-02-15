@@ -1,2 +1,2 @@
-export * from "./TypedArrays"
-export * from "./TypedArrayMap"
+export * from "./TypedArrays.js"
+export * from "./TypedArrayMap.js"

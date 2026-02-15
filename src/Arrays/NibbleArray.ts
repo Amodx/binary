@@ -1,4 +1,4 @@
-import { BinaryArrays } from "../Util/BinaryArrays";
+import { BinaryArrays } from "../Util/BinaryArrays.js";
 
 export interface NibbleArray {
   [index: number]: number;

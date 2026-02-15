@@ -1,4 +1,4 @@
-import { BinaryNumberTypes } from "../Constants/BinaryTypes";
+import { BinaryNumberTypes } from "../Constants/BinaryTypes.js";
 
 export const ByteDataGet: Record<
   BinaryNumberTypes,

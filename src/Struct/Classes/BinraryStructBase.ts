@@ -20,12 +20,12 @@ export class BinraryStructBase {
 
   constructor(public id: string) {}
 
-  setData(data: DataView) {
+  setData(data: DataView<any>) {
     this.data = data;
   }
 
   setBuffer(data: BufferTypes) {
-    this.data = new DataView(data);
+    this.data = new DataView<any>(data);
   }
 
   getBuffer() {

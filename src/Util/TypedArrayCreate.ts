@@ -1,5 +1,5 @@
-import { BinaryNumberTypes } from "../Constants/BinaryTypes";
-import { TypedArrays } from "./TypedArrays";
+import { BinaryNumberTypes } from "../Constants/BinaryTypes.js";
+import { TypedArrays } from "./TypedArrays.js";
 
 export const TypedArrayCreate: Record<
   BinaryNumberTypes,
