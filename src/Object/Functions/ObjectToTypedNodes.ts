@@ -1,154 +1,53 @@
-import { TypedArrayClassRecord } from "../../Util/TypedArrayMap.js";
 import { TypedNode } from "../Classes/TypedNode.js";
-import { TypedNodes } from "../TypedNodes.js";
-import { TypedNodesToBuffer } from "./TypedNodesToBuffer.js";
+import { BinaryObjectMarkers } from "../Constants/BinaryObjectMarkers.js";
+import {
+  bigintMarker,
+  isArrayBuffer,
+  isBlob,
+  numberMarker,
+  typedArrayType,
+} from "./ValueTypes.js";
 
-export class ObjectToTypedNodes {
-  static _name = "";
-
-  static _traverseObj(obj: any) {
-    const node = TypedNodes.object(<any>{});
-
-    for (const key of Object.keys(obj)) {
-      const value = obj[key];
-      this._name = key;
-
-      if (typeof value == "undefined" || value === null) {
-        node.value[key] = this._addPrimitive(value);
-        continue;
-      }
-
-      if (value instanceof TypedNode) {
-        node.value[key] = value;
-        continue;
-      }
-
-      if (ArrayBuffer.isView(value)) {
-        node.value[key] = this._addPrimitive(value);
-        continue;
-      }
-
-      if (
-        value instanceof ArrayBuffer ||
-        (typeof SharedArrayBuffer !== "undefined" &&
-          value instanceof SharedArrayBuffer)
-      ) {
-        node.value[key] = this._addPrimitive(value);
-        continue;
-      }
-
-      if (
-        value instanceof Blob ||
-        (typeof File !== "undefined" && value instanceof File)
-      ) {
-        continue;
-      }
-      if (typeof value == "object" && !Array.isArray(value)) {
-        node.value[key] = this._traverseObj(value);
-        continue;
-      }
-      if (typeof value == "object" && Array.isArray(value)) {
-        node.value[key] = this._traverseArray(value);
-        continue;
-      }
-
-      node.value[key] = this._addPrimitive(value);
-    }
-
-    return node;
-  }
-
-  static _traverseArray(array: any) {
-    const node = TypedNodes.array(<any[]>[]);
-    for (const value of array) {
-      if (typeof value == "undefined" || value === null) {
-        node.value.push(this._addPrimitive(value));
-        continue;
-      }
-
-      if (value instanceof TypedNode) {
-        node.value.push(value);
-        continue;
-      }
-      if (ArrayBuffer.isView(value)) {
-        node.value.push(this._addPrimitive(value));
-        continue;
-      }
-      if (typeof value == "object" && !Array.isArray(value)) {
-        node.value.push(this._traverseObj(value));
-        continue;
-      }
-      if (
-        typeof value == "object" &&
-        Array.isArray(value) &&
-        !ArrayBuffer.isView(value)
-      ) {
-        node.value.push(this._traverseArray(value));
-        continue;
-      }
-      node.value.push(this._addPrimitive(value));
-    }
-
-    return node;
-  }
-
-  static _addPrimitive(node: any) {
-    if (node === null) {
-      return TypedNodes.null();
-    }
-    if (typeof node == "string") {
-      return TypedNodes.string(node);
-    }
-    if (typeof node == "number") {
-      return TypedNodes.float64(node);
-    }
-    if (typeof node == "boolean") {
-      return TypedNodes.boolean(node);
-    }
-    if (typeof node == "undefined") {
-      return TypedNodes.undefined();
-    }
-    if (
-      node instanceof ArrayBuffer ||
-      (typeof SharedArrayBuffer !== "undefined" &&
-        node instanceof SharedArrayBuffer)
-    ) {
-      return TypedNodes.arrayBuffer(node);
-    }
-    if (ArrayBuffer.isView(node)) {
-      if (TypedArrayClassRecord.has((node as any).constructor)) {
-        return TypedNodes.typedArray(
-          TypedArrayClassRecord.get((node as any).constructor)!,
-          node as any,
+/**Turns a plain value into the `TypedNode` tree `objectToBuffer` would write. */
+export function objectToTypedNodes(value: any): TypedNode<any> {
+  if (value instanceof TypedNode) return value;
+  switch (typeof value) {
+    case "undefined":
+      return new TypedNode(BinaryObjectMarkers.Undefined, undefined);
+    case "boolean":
+      return new TypedNode(BinaryObjectMarkers.Boolean, value);
+    case "number":
+      return new TypedNode(numberMarker(value), value);
+    case "bigint":
+      return new TypedNode(bigintMarker(value), value);
+    case "string":
+      return new TypedNode(BinaryObjectMarkers.String, value);
+    case "object": {
+      if (value === null) return new TypedNode(BinaryObjectMarkers.Null, null);
+      if (Array.isArray(value))
+        return new TypedNode(
+          BinaryObjectMarkers.Array,
+          value.map(objectToTypedNodes)
         );
+      if (isArrayBuffer(value))
+        return new TypedNode(BinaryObjectMarkers.ArrayBuffer, value);
+      if (ArrayBuffer.isView(value)) {
+        const type = typedArrayType(value);
+        if (type === undefined)
+          throw new Error(
+            `BinaryObject: unsupported view type ${value.constructor?.name}.`
+          );
+        return new TypedNode(BinaryObjectMarkers.TypedArray, value, type);
       }
+      if (isBlob(value))
+        return new TypedNode(BinaryObjectMarkers.Undefined, undefined);
+      const object: Record<string, TypedNode<any>> = {};
+      for (const key of Object.keys(value)) {
+        if (isBlob(value[key])) continue;
+        object[key] = objectToTypedNodes(value[key]);
+      }
+      return new TypedNode(BinaryObjectMarkers.Object, object);
     }
-    if (node instanceof TypedNode) {
-      return node;
-    }
-
-    throw new Error(`Unsuppourted type for DBO parser.`);
   }
-
-  static tokTypedNodes(object: any) {
-    if (typeof object == "object" && !Array.isArray(object)) {
-      const parent = TypedNodes.object(<any>{});
-
-      parent.value = this._traverseObj(object).value;
-      return parent;
-    }
-    if (typeof object == "object" && Array.isArray(object)) {
-      const parent = TypedNodes.array(<any>[]);
-
-      parent.value = this._traverseArray(object).value;
-      return parent;
-    }
-
-    return this._addPrimitive(object);
-  }
-
-  static toBuffer(object: any) {
-    const typedNodes = this.tokTypedNodes(object);
-    return TypedNodesToBuffer.toBuffer(typedNodes);
-  }
+  throw new Error(`BinaryObject: unsupported type "${typeof value}".`);
 }

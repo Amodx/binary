@@ -18,9 +18,12 @@ export class BinaryUtil {
   ) {
     return ByteDataGet[numberType](data, index);
   }
+  /** The number of bits needed to store every whole number from min to max (always at least 1). */
   static calculateBitsNeeded(min: number, max: number) {
-    let range = max - min;
-    return Math.ceil(Math.log2(range));
+    const values = max - min + 1;
+    let bits = 1;
+    while (2 ** bits < values) bits++;
+    return bits;
   }
 
   static getTypedSize(type: BinaryNumberTypes) {

@@ -1,5 +1,5 @@
 import {
-  BinaryBufferCompresedTypes,
+  BinaryBufferCompressedTypes,
   BinaryBufferData,
   JSONBinaryBufferData,
 } from "../BinaryBuffer.types";
@@ -37,7 +37,7 @@ export async function BinaryBufferFromJSON(
 
 export async function BinaryBufferToJSON(
   data: BinaryBufferData,
-  compression?: boolean | BinaryBufferCompresedTypes
+  compression?: boolean | BinaryBufferCompressedTypes
 ): Promise<JSONBinaryBufferData> {
   if (typeof data.buffer === "number") {
     return {
@@ -47,14 +47,22 @@ export async function BinaryBufferToJSON(
     };
   }
 
-  const input = new Uint8Array(data.buffer);
+  let input = new Uint8Array(data.buffer);
+  //compression streams do not accept views over shared memory
+  if (
+    compression &&
+    typeof SharedArrayBuffer !== "undefined" &&
+    data.buffer instanceof SharedArrayBuffer
+  ) {
+    input = input.slice();
+  }
 
   let bufferToEncode = input;
 
   if (compression) {
     compression =
       typeof compression == "boolean"
-        ? BinaryBufferCompresedTypes.Gzip
+        ? BinaryBufferCompressedTypes.Gzip
         : compression;
     const cs = new CompressionStream(compression);
     const writer = cs.writable.getWriter();
@@ -64,9 +72,14 @@ export async function BinaryBufferToJSON(
     bufferToEncode = new Uint8Array(compressedBuffer);
   }
 
+  //build the binary string in chunks (much faster than one char at a time)
   let binary = "";
-  for (let i = 0; i < bufferToEncode.length; i++) {
-    binary += String.fromCharCode(bufferToEncode[i]);
+  const chunk = 8192;
+  for (let i = 0; i < bufferToEncode.length; i += chunk) {
+    binary += String.fromCharCode.apply(
+      null,
+      bufferToEncode.subarray(i, i + chunk) as any
+    );
   }
   const base64 = btoa(binary);
 

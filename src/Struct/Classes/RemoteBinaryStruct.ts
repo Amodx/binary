@@ -1,7 +1,7 @@
 import type { BinaryStructData } from "../Types/BinaryStructData.types.js";
-import { BinraryStructBase } from "./BinraryStructBase.js";
+import { BinaryStructBase } from "./BinaryStructBase.js";
 
-export class RemoteBinaryStruct extends BinraryStructBase {
+export class RemoteBinaryStruct extends BinaryStructBase {
   constructor(public id: string) {
     super(id);
   }

@@ -1,0 +1,24 @@
+/** gzip helpers for BinaryObject buffers (CompressionStream; browsers and Node 18+). */
+import { BinaryObject } from "./BinaryObject.js";
+
+export async function compressBinaryObject(object: any): Promise<ArrayBuffer> {
+  const compressedArrayBuffer = await new Response(
+    new Blob([BinaryObject.objectToBuffer(object)])
+      .stream()
+      .pipeThrough(new CompressionStream("gzip"))
+  ).arrayBuffer();
+  return compressedArrayBuffer;
+}
+
+export async function expandBinaryObject<T = any>(
+  buffer: ArrayBuffer | Uint8Array,
+  useSharedMemory = false
+): Promise<T> {
+  const decompressedBuffer = await new Response(
+    new Blob([buffer as any]).stream().pipeThrough(new DecompressionStream("gzip"))
+  ).arrayBuffer();
+  BinaryObject.setUseSharedMemory(useSharedMemory);
+  const object = BinaryObject.bufferToObject<T>(decompressedBuffer);
+  BinaryObject.setUseSharedMemory(false);
+  return object;
+}

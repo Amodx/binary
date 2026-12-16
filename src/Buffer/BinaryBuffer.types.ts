@@ -13,7 +13,7 @@ export enum BinaryBufferFormat {
   Float64 = "float64",
 }
 
-export enum BinaryBufferCompresedTypes {
+export enum BinaryBufferCompressedTypes {
   Gzip = "gzip",
   Deflate = "deflate",
   DeflateRaw = "deflate-raw",
@@ -37,5 +37,5 @@ export interface JSONBinaryBufferData {
   base64?: string;
   value?: number | null;
   byteLength: number;
-  compression?: BinaryBufferCompresedTypes;
+  compression?: BinaryBufferCompressedTypes;
 }

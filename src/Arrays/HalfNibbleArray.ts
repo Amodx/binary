@@ -7,7 +7,10 @@ export class HalfNibbleArray {
   private data: DataView;
 
   constructor(public buffer: ArrayBufferLike) {
-    this.data = new DataView(ArrayBuffer.isView(buffer) ? buffer.buffer : buffer);
+    //keep the offset/length of views (a subarray must not read from the start of its buffer)
+    this.data = ArrayBuffer.isView(buffer)
+      ? new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
+      : new DataView(buffer);
     return new Proxy(this, {
       get: (target, property) => {
         if (typeof property === "string" && !isNaN(Number(property))) {

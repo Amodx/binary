@@ -10,6 +10,11 @@ import { BitArray } from "../../Arrays/BitArray";
 const vector2Indexes = { x: 0, y: 1 };
 const vector3Indexes = { x: 0, y: 1, z: 2 };
 const vector4Indexes = { x: 0, y: 1, z: 2, w: 3 };
+/**True for canonical array index keys ("0", "1", ...). */
+const isIndexKey = (key: string) => {
+  const code = key.charCodeAt(0);
+  return code >= 48 && code <= 57;
+};
 export function CreateInstance<T extends any>(
   data: BinaryStructData
 ): T & InstantiatedStruct<T> {
@@ -29,7 +34,7 @@ export function CreateInstance<T extends any>(
     get() {
       return () => {
         const clone = new GeneratedClass();
-        if (this.structData?.buffer) clone.setBuffer(this.structData.buffer);
+        if (this.structData) clone.setData(this.structData);
         clone.setIndex(this.structArrayIndex);
         return clone;
       };
@@ -41,7 +46,7 @@ export function CreateInstance<T extends any>(
     },
   });
 
-  const seralize = (parent: any) => {
+  const serialize = (parent: any) => {
     const object: any = {};
 
     for (const [key, propertyByteIndex] of Object.entries(data.indexMap)) {
@@ -50,7 +55,8 @@ export function CreateInstance<T extends any>(
         propertyByteIndex
       );
       if (type == StructPropertyTypes.Boolean) {
-        object[key] = Boolean(parent[key]);
+        //bit packed fields wider than one bit are ranged numbers
+        object[key] = bitSize > 1 ? Number(parent[key]) : Boolean(parent[key]);
       }
       if (type == StructPropertyTypes.TypedNumber) {
         object[key] = Number(parent[key]);
@@ -97,58 +103,54 @@ export function CreateInstance<T extends any>(
     return object;
   };
 
-  const deserialize = (parent: any, seralized: any) => {
+  const deserialize = (parent: any, serialized: any) => {
     for (const [key, propertyByteIndex] of Object.entries(data.indexMap)) {
       const [byteIndex, bitOffSet, bitSize, length, type] = GetIndexData(
         index,
         propertyByteIndex
       );
-      if (seralized[key] === undefined) continue;
+      if (serialized[key] === undefined) continue;
       if (type == StructPropertyTypes.Boolean) {
-        parent[key] = seralized[key] ? 1 : 0;
+        parent[key] =
+          bitSize > 1 ? Number(serialized[key]) : serialized[key] ? 1 : 0;
       }
       if (type == StructPropertyTypes.TypedNumber) {
-        parent[key] = Number(seralized[key]);
+        parent[key] = Number(serialized[key]);
       }
       if (type == StructPropertyTypes.TypedNumberArray) {
-        for (let i = 0; i < seralized[key].length; i++) {
-          parent[key][i] = seralized[key][i];
+        for (let i = 0; i < serialized[key].length; i++) {
+          parent[key][i] = serialized[key][i];
         }
       }
       if (type == StructPropertyTypes.BitArray) {
-        const bitArray = new BitArray(seralized[key]);
-
-        const t1: number[] = [];
-        const t2: number[] = [];
-
+        const bitArray = new BitArray(serialized[key]);
+        const target = parent[key];
         for (let i = 0; i < length; i++) {
-          parent[key][i] = bitArray[i];
-          t1[i] = parent[key][i];
-          t2[i] = bitArray[i];
+          target[i] = bitArray.get(i);
         }
 
       }
       if (type == StructPropertyTypes.Vector2) {
-        parent[key].x = seralized[key].x;
-        parent[key].y = seralized[key].y;
+        parent[key].x = serialized[key].x;
+        parent[key].y = serialized[key].y;
       }
       if (type == StructPropertyTypes.Vector3) {
-        parent[key].x = seralized[key].x;
-        parent[key].y = seralized[key].y;
-        parent[key].z = seralized[key].z;
+        parent[key].x = serialized[key].x;
+        parent[key].y = serialized[key].y;
+        parent[key].z = serialized[key].z;
       }
       if (type == StructPropertyTypes.Vector4) {
-        parent[key].x = seralized[key].x;
-        parent[key].y = seralized[key].y;
-        parent[key].z = seralized[key].z;
-        parent[key].w = seralized[key].w;
+        parent[key].x = serialized[key].x;
+        parent[key].y = serialized[key].y;
+        parent[key].z = serialized[key].z;
+        parent[key].w = serialized[key].w;
       }
     }
   };
 
   Object.defineProperty(GeneratedClass.prototype, "serialize", {
     get() {
-      return () => seralize(this);
+      return () => serialize(this);
     },
   });
   Object.defineProperty(GeneratedClass.prototype, "deserialize", {
@@ -175,6 +177,10 @@ export function CreateInstance<T extends any>(
           }
           if (typeof v == "number" && typeof value == "number") {
             this[id] = value;
+            continue;
+          }
+          if (typeof v == "number" && typeof value == "boolean") {
+            this[id] = value ? 1 : 0;
           }
         }
       };
@@ -236,6 +242,8 @@ export function CreateInstance<T extends any>(
           if (!self._props.has(key)) {
             const proxy = new Proxy(new Array(length), {
               get(target, index) {
+                if (typeof index !== "string" || !isIndexKey(index))
+                  return Reflect.get(target, index);
                 return BinaryArrays.getBitArrayIndexView(
                   self.structData,
                   byteIndex + self.structByteOffSet,
@@ -243,6 +251,8 @@ export function CreateInstance<T extends any>(
                 );
               },
               set(target, index, value) {
+                if (typeof index !== "string" || !isIndexKey(index))
+                  return Reflect.set(target, index, value);
                 BinaryArrays.setBitArrayIndexView(
                   self.structData,
                   byteIndex + self.structByteOffSet,
@@ -270,6 +280,8 @@ export function CreateInstance<T extends any>(
           if (!(self as any)._props.has(key)) {
             const proxy = new Proxy(new Array(length), {
               get(target, index) {
+                if (typeof index !== "string" || !isIndexKey(index))
+                  return Reflect.get(target, index);
                 return BinaryUtil.getTypedNumber(
                   self.structData,
                   byteIndex +
@@ -279,6 +291,8 @@ export function CreateInstance<T extends any>(
                 );
               },
               set(target, index, value) {
+                if (typeof index !== "string" || !isIndexKey(index))
+                  return Reflect.set(target, index, value);
                 BinaryUtil.setTypedNumber(
                   self.structData,
                   byteIndex +

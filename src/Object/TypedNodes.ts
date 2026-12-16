@@ -2,8 +2,11 @@ import { TypedNode } from "./Classes/TypedNode.js";
 import { BinaryNumberTypes } from "../Constants/BinaryTypes.js";
 import { BinaryObjectMarkers } from "./Constants/BinaryObjectMarkers.js";
 import { TypedArrays } from "../Util/TypedArrays.js";
+import { TypedArrayClassMap } from "../Util/TypedArrayMap.js";
 
+/**Factories for `TypedNode`s, to force how a value is stored. */
 export class TypedNodes {
+  /**Stored as a JSON string and parsed back on read. */
   static json<T>(data: T) {
     return new TypedNode<T>(BinaryObjectMarkers.Json, data);
   }
@@ -22,7 +25,7 @@ export class TypedNodes {
     return new TypedNode<number>(BinaryObjectMarkers.Int8, value);
   }
 
-  static uIint8(value: number) {
+  static uint8(value: number) {
     return new TypedNode<number>(BinaryObjectMarkers.Uint8, value);
   }
 
@@ -50,12 +53,17 @@ export class TypedNodes {
     return new TypedNode<number>(BinaryObjectMarkers.Float64, value);
   }
 
-  static bingInt(value: number) {
-    return new TypedNode<number>(BinaryObjectMarkers.BigInt, value);
+  static bigInt(value: number | bigint) {
+    return new TypedNode<number | bigint>(BinaryObjectMarkers.BigInt, value);
   }
 
-  static bigUint(value: number) {
-    return new TypedNode<number>(BinaryObjectMarkers.BigUint, value);
+  /**@deprecated misspelled, use `bigInt` */
+  static bingInt(value: number | bigint) {
+    return this.bigInt(value);
+  }
+
+  static bigUint(value: number | bigint) {
+    return new TypedNode<number | bigint>(BinaryObjectMarkers.BigUint, value);
   }
 
   static boolean(value: boolean) {
@@ -70,8 +78,11 @@ export class TypedNodes {
     return new TypedNode<null>(BinaryObjectMarkers.Null, null);
   }
 
-  static arrayBuffer(value: ArrayBuffer|SharedArrayBuffer) {
-    return new TypedNode<ArrayBuffer>(BinaryObjectMarkers.ArrayBuffer, value as any);
+  static arrayBuffer(value: ArrayBuffer | SharedArrayBuffer) {
+    return new TypedNode<ArrayBuffer>(
+      BinaryObjectMarkers.ArrayBuffer,
+      value as any
+    );
   }
 
   static typedArray(
@@ -80,8 +91,9 @@ export class TypedNodes {
   ) {
     return new TypedNode<TypedArrays>(
       BinaryObjectMarkers.TypedArray,
-      //@ts-ignore
-      ArrayBuffer.isView(value) ? value : TypedArrayMap[type].from(value),
+      (ArrayBuffer.isView(value)
+        ? value
+        : (TypedArrayClassMap[type] as any).from(value)) as TypedArrays,
       type
     );
   }

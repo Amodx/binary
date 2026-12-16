@@ -1,7 +1,7 @@
 import { BinaryNumberTypes, ByteCounts } from "../../Constants/BinaryTypes";
 import { BinaryUtil } from "../../Util/BinaryUtil";
 
-const StuctIndexData: [
+const StructIndexData: [
   byteIndex: number,
   bitOffSet: number,
   bitSize: number,
@@ -10,17 +10,17 @@ const StuctIndexData: [
 ] = [0, 0, 0, 0, 0];
 
 export const GetIndexData = (data: DataView, indexBufferIndex: number) => {
-  StuctIndexData[0] = data.getUint32(indexBufferIndex);
+  StructIndexData[0] = data.getUint32(indexBufferIndex);
   indexBufferIndex += BinaryUtil.getTypedSize(BinaryNumberTypes.Uint32);
-  StuctIndexData[1] = data.getUint8(indexBufferIndex);
+  StructIndexData[1] = data.getUint8(indexBufferIndex);
   indexBufferIndex += BinaryUtil.getTypedSize(BinaryNumberTypes.Uint8);
-  StuctIndexData[2] = data.getUint8(indexBufferIndex);
+  StructIndexData[2] = data.getUint8(indexBufferIndex);
   indexBufferIndex += BinaryUtil.getTypedSize(BinaryNumberTypes.Uint8);
-  StuctIndexData[3] = data.getUint32(indexBufferIndex);
+  StructIndexData[3] = data.getUint32(indexBufferIndex);
   indexBufferIndex += BinaryUtil.getTypedSize(BinaryNumberTypes.Uint32);
-  StuctIndexData[4] = data.getUint8(indexBufferIndex);
+  StructIndexData[4] = data.getUint8(indexBufferIndex);
   indexBufferIndex += BinaryUtil.getTypedSize(BinaryNumberTypes.Uint8);
-  return StuctIndexData;
+  return StructIndexData;
 };
 
 export const SetIndexData = (

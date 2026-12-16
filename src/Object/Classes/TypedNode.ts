@@ -1,10 +1,13 @@
 import { BinaryNumberTypes } from "../../Constants/BinaryTypes.js";
 import {
   BinaryObjectMarkers,
-  
-  MappedMarkertoPrimitive,
+  markerToNumberType,
 } from "../Constants/BinaryObjectMarkers.js";
 
+/**
+ * A value with an explicit binary type. Put one anywhere inside an object passed to
+ * `BinaryObject.objectToBuffer` to control how that value is stored (see `TypedNodes`).
+ */
 export class TypedNode<T> {
   data: [
     type: BinaryObjectMarkers,
@@ -19,7 +22,7 @@ export class TypedNode<T> {
     return this.data[0];
   }
   get numberType(): BinaryNumberTypes | undefined {
-    return MappedMarkertoPrimitive[this.marker];
+    return markerToNumberType(this.marker);
   }
   get listType() {
     return this.data[1];

@@ -5,7 +5,7 @@ import {
 import { ReadBufferAtIndex, SetBufferAtIndex } from "./BinaryBufferRead";
 
 export function DetermineSubByteArrayForBinaryBuffer(
-  paletteSize: number
+  paletteSize: number,
 ): BinaryBufferFormat | null {
   if (paletteSize == BinaryBufferConstants.BitArrayMax)
     return BinaryBufferFormat.BitArray;
@@ -32,18 +32,21 @@ function CreateBufferForType(type: BinaryBufferFormat, length: number) {
 }
 export function GetConvertedBinaryBufferSize(
   source: Uint8Array | Uint16Array,
-  format: BinaryBufferFormat
+  format: BinaryBufferFormat,
 ) {
   if (format == BinaryBufferFormat.Uint16 || format == BinaryBufferFormat.Uint8)
     return source.length;
-  if (format == BinaryBufferFormat.BitArray) return source.length / 8;
-  if (format == BinaryBufferFormat.HalfNibbleArray) return source.length / 4;
-  if (format == BinaryBufferFormat.NibbleArray) return source.length / 2;
+  if (format == BinaryBufferFormat.BitArray)
+    return Math.ceil(source.length / 8);
+  if (format == BinaryBufferFormat.HalfNibbleArray)
+    return Math.ceil(source.length / 4);
+  if (format == BinaryBufferFormat.NibbleArray)
+    return Math.ceil(source.length / 2);
   return source.length;
 }
 export function GetBinaryBufferIndexLength(
   source: Uint8Array | Uint16Array,
-  format: BinaryBufferFormat
+  format: BinaryBufferFormat,
 ) {
   if (format == BinaryBufferFormat.Uint16 || format == BinaryBufferFormat.Uint8)
     return source.length;
@@ -53,11 +56,10 @@ export function GetBinaryBufferIndexLength(
   return source.length;
 }
 
-
 export function ConvertBinaryBuffer(
   source: Uint8Array | Uint16Array,
   sourceType: BinaryBufferFormat,
-  destinationType: BinaryBufferFormat
+  destinationType: BinaryBufferFormat,
 ) {
   if (
     sourceType == destinationType ||
@@ -66,24 +68,26 @@ export function ConvertBinaryBuffer(
     (sourceType == BinaryBufferFormat.Uint8 &&
       destinationType == BinaryBufferFormat.Uint16)
   ) {
+    //same layout (or uint8 <-> uint16) so values map 1:1
     const destination = CreateBufferForType(
       destinationType,
-      GetConvertedBinaryBufferSize(source, destinationType)
+      source.length,
     );
     destination.set(source);
     return destination;
   }
+  //number of values in the source (sub byte formats pack several per byte)
   const length = GetBinaryBufferIndexLength(source, sourceType);
   const destination = CreateBufferForType(
     destinationType,
-    GetConvertedBinaryBufferSize(source, destinationType)
+    GetConvertedBinaryBufferSize({ length } as Uint8Array, destinationType),
   );
   for (let i = 0; i < length; i++) {
     SetBufferAtIndex(
       destination,
       destinationType,
       i,
-      ReadBufferAtIndex(source, sourceType, i)
+      ReadBufferAtIndex(source, sourceType, i),
     );
   }
   return destination;

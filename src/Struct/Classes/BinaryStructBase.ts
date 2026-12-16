@@ -7,7 +7,7 @@ import { CreateInstance } from "../Functions/CreateInstance.js";
 import { BinaryStructData } from "../Types/BinaryStructData.types.js";
 import { BinaryArrays } from "../../Util/BinaryArrays.js";
 
-export class BinraryStructBase {
+export class BinaryStructBase {
   byteOffSet = 0;
   structSize = 0;
   structArrayIndexes = 0;
@@ -19,6 +19,28 @@ export class BinraryStructBase {
   index = new DataView(new ArrayBuffer(0));
 
   constructor(public id: string) {}
+
+  //decoded index data per property id, rebuilt if the index view is replaced
+  private _indexCache = new Map<string, number[]>();
+  private _indexCacheView: DataView | null = null;
+
+  /**Returns [byteIndex, bitOffSet, bitSize, length, type] for the property. */
+  _getIndexData(id: string): number[] {
+    if (this._indexCacheView !== this.index) {
+      this._indexCache.clear();
+      this._indexCacheView = this.index;
+    }
+    let data = this._indexCache.get(id);
+    if (!data) {
+      const byteIndex = this.indexMap[id];
+      if (byteIndex === undefined) {
+        throw new Error(`Tag with id: ${id} does not exist.`);
+      }
+      data = [...GetIndexData(this.index, byteIndex)];
+      this._indexCache.set(id, data);
+    }
+    return data;
+  }
 
   setData(data: DataView<any>) {
     this.data = data;
@@ -41,11 +63,7 @@ export class BinraryStructBase {
   }
 
   getProperty(id: string): number {
-    const byteIndex = this.indexMap[id];
-    if (byteIndex === undefined) {
-      throw new Error(`Tag with id: ${id} does not exist.`);
-    }
-    const indexData = GetIndexData(this.index, byteIndex);
+    const indexData = this._getIndexData(id);
     if (indexData[4] == StructPropertyTypes.Boolean) {
       return BinaryUtil.getBitValue(
         this.data.getUint8(indexData[0] + this.byteOffSet),
@@ -64,12 +82,7 @@ export class BinraryStructBase {
   }
 
   setProperty(id: string, value: number) {
-    const byteIndex = this.indexMap[id];
-
-    if (byteIndex === undefined) {
-      throw new Error(`Tag with id: ${id} does not exist.`);
-    }
-    const indexData = GetIndexData(this.index, byteIndex);
+    const indexData = this._getIndexData(id);
 
     if (indexData[4] == StructPropertyTypes.Boolean) {
       this.data.setUint8(
@@ -96,11 +109,7 @@ export class BinraryStructBase {
   }
 
   getArrayPropertyValue(id: string, index: number) {
-    const byteIndex = this.indexMap[id];
-    if (byteIndex === undefined) {
-      throw new Error(`Tag with id: ${id} does not exist.`);
-    }
-    const indexData = GetIndexData(this.index, byteIndex);
+    const indexData = this._getIndexData(id);
     if (indexData[4] == StructPropertyTypes.TypedNumberArray) {
       return BinaryUtil.getTypedNumber(
         this.data,
@@ -127,11 +136,7 @@ export class BinraryStructBase {
    * @returns
    */
   getArrayPropertyByteIndex(id: string, index: number) {
-    const byteIndex = this.indexMap[id];
-    if (byteIndex === undefined) {
-      throw new Error(`Tag with id: ${id} does not exist.`);
-    }
-    const indexData = GetIndexData(this.index, byteIndex);
+    const indexData = this._getIndexData(id);
     if (indexData[4] == StructPropertyTypes.TypedNumberArray) {
       return (
         indexData[0] +
@@ -143,11 +148,7 @@ export class BinraryStructBase {
   }
 
   setArrayPropertyValue(id: string, index: number, value: number) {
-    const byteIndex = this.indexMap[id];
-    if (byteIndex === undefined) {
-      throw new Error(`Tag with id: ${id} does not exist.`);
-    }
-    const indexData = GetIndexData(this.index, byteIndex);
+    const indexData = this._getIndexData(id);
     if (indexData[4] == StructPropertyTypes.TypedNumberArray) {
       return BinaryUtil.setTypedNumber(
         this.data,
@@ -176,7 +177,9 @@ export class BinraryStructBase {
    */
   instantiate<T extends any>(): T & InstantiatedStruct<T> {
     const instance = CreateInstance<T>(this.structData);
-    instance.setBuffer(this.getBuffer());
+    //pass the view so a byte offset set with setData is kept
+    if (this.data instanceof DataView) instance.setData(this.data);
+    else instance.setBuffer(this.getBuffer() as any);
     instance.setIndex(this.structArrayIndex);
     return instance;
   }

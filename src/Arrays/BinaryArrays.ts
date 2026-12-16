@@ -35,14 +35,20 @@ export function setBitAtomicArrayIndex(
   const arrayByteIndex = Math.floor(arrayIndex / 8);
   const bitPosition = arrayIndex % 8;
 
-  // Load current byte atomically
-  let byte = Atomics.load(data, arrayByteIndex);
-
-  // Modify the bit
-  byte = setBitValue(byte, bitPosition, value & 1, 1);
-
-  // Store it back atomically
-  Atomics.store(data, arrayByteIndex, byte);
+  //retry until no other thread changed the byte between the load and the store
+  let current = Atomics.load(data, arrayByteIndex);
+  while (true) {
+    const next = setBitValue(current, bitPosition, value & 1, 1);
+    if (next === current) return;
+    const previous = Atomics.compareExchange(
+      data,
+      arrayByteIndex,
+      current,
+      next
+    );
+    if (previous === current) return;
+    current = previous;
+  }
 }
 
 

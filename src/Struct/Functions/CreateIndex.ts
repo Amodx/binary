@@ -48,7 +48,8 @@ export function CreateIndex(
     new Map();
   const bitArrays: BinaryBitArrayProperty[] = [];
   schema.forEach((property) => {
-    if (property.default) propertyDefaults[property.id] = property.default;
+    if (property.default !== undefined)
+      propertyDefaults[property.id] = property.default;
     if (property.type == "header") {
       let properties = headers.get(property.numberType);
       if (!properties) {
@@ -61,11 +62,31 @@ export function CreateIndex(
       booleans.push(property);
     }
     if (property.type == "number") {
-      const range = (property as BinaryNumberProperty).range;
-      const bitSize = BinaryUtil.calculateBitsNeeded(range[0], range[1]);
-
-      numbers[bitSize] ??= [];
-      numbers[bitSize].push(property);
+      const [min, max] = (property as BinaryNumberProperty).range;
+      if (min < 0)
+        throw new Error(
+          `Binary struct property "${property.id}": ranged numbers are stored unsigned so the range must start at 0 or more. Use a typed-number for signed values.`
+        );
+      const bitSize = BinaryUtil.calculateBitsNeeded(0, max);
+      if (bitSize <= 8) {
+        //packed into bits next to the booleans
+        numbers[bitSize] ??= [];
+        numbers[bitSize].push(property);
+      } else {
+        //too big to pack into a byte so store it as a typed number
+        const numberType =
+          bitSize <= 16 ? BinaryNumberTypes.Uint16 : BinaryNumberTypes.Uint32;
+        if (bitSize > 32)
+          throw new Error(
+            `Binary struct property "${property.id}": range is too large. Use a typed-number instead.`
+          );
+        let properties = typedNumbers.get(numberType);
+        if (!properties) {
+          properties = [];
+          typedNumbers.set(numberType, properties);
+        }
+        properties.push({ id: property.id, type: "typed-number", numberType });
+      }
     }
     if (property.type == "typed-number") {
       let properties = typedNumbers.get(property.numberType);
@@ -132,7 +153,7 @@ export function CreateIndex(
 [Headers]
 */
   headers.forEach((structProperties, type) => {
-    const byteSise = BinaryUtil.getTypedSize(type);
+    const byteSize = BinaryUtil.getTypedSize(type);
     for (let i = 0; i < structProperties.length; i++) {
       const headerProperties = structProperties[i];
       indexMap[headerProperties.id] = indexBufferIndex;
@@ -145,7 +166,7 @@ export function CreateIndex(
         0,
         StructPropertyTypes.TypedNumber
       );
-      structSize += byteSise;
+      structSize += byteSize;
     }
   });
 
@@ -173,12 +194,42 @@ export function CreateIndex(
   }
 
   /*
+[Ranged Numbers]
+Packed into the bits after the booleans, largest first. A number never crosses a byte.
+*/
+  for (let size = 8; size >= 1; size--) {
+    const properties = numbers[size];
+    if (!properties) continue;
+    for (const numberProperty of properties) {
+      if (bitIndex + size > 8) {
+        structSize++;
+        bitIndex = 0;
+      }
+      indexMap[numberProperty.id] = indexBufferIndex;
+      indexBufferIndex = SetIndexData(
+        index,
+        indexBufferIndex,
+        structSize,
+        bitIndex,
+        size,
+        0,
+        StructPropertyTypes.Boolean
+      );
+      bitIndex += size;
+      if (bitIndex >= 8) {
+        structSize++;
+        bitIndex = 0;
+      }
+    }
+  }
+
+  /*
 [Typed Numbers]
 */
   bitIndex = 0;
   structSize++;
   typedNumbers.forEach((properties, type) => {
-    const byteSise = BinaryUtil.getTypedSize(type);
+    const byteSize = BinaryUtil.getTypedSize(type);
     for (let i = 0; i < properties.length; i++) {
       const typedNumberProperty = properties[i];
       indexMap[typedNumberProperty.id] = indexBufferIndex;
@@ -191,7 +242,7 @@ export function CreateIndex(
         0,
         StructPropertyTypes.TypedNumber
       );
-      structSize += byteSise;
+      structSize += byteSize;
     }
   });
   /*
@@ -199,7 +250,7 @@ export function CreateIndex(
 */
   structSize++;
   typedNumbersArrays.forEach((properties, type) => {
-    const byteSise = BinaryUtil.getTypedSize(type);
+    const byteSize = BinaryUtil.getTypedSize(type);
     for (let i = 0; i < properties.length; i++) {
       const typedNumberArrayProperty = properties[i];
       indexMap[typedNumberArrayProperty.id] = indexBufferIndex;
@@ -212,7 +263,7 @@ export function CreateIndex(
         typedNumberArrayProperty.length,
         StructPropertyTypes.TypedNumberArray
       );
-      structSize += byteSise * typedNumberArrayProperty.length;
+      structSize += byteSize * typedNumberArrayProperty.length;
     }
   });
 
@@ -221,20 +272,20 @@ export function CreateIndex(
 */
   structSize++;
   vector2s.forEach((properties, type) => {
-    const byteSise = BinaryUtil.getTypedSize(type);
+    const byteSize = BinaryUtil.getTypedSize(type);
     for (let i = 0; i < properties.length; i++) {
-      const vector2Propeerty = properties[i];
-      indexMap[vector2Propeerty.id] = indexBufferIndex;
+      const vector2Property = properties[i];
+      indexMap[vector2Property.id] = indexBufferIndex;
       indexBufferIndex = SetIndexData(
         index,
         indexBufferIndex,
         structSize,
         0,
-        vector2Propeerty.numberType,
+        vector2Property.numberType,
         2,
         StructPropertyTypes.Vector2
       );
-      structSize += byteSise * 2;
+      structSize += byteSize * 2;
     }
   });
 
@@ -243,7 +294,7 @@ export function CreateIndex(
 */
   structSize++;
   vector3s.forEach((properties, type) => {
-    const byteSise = BinaryUtil.getTypedSize(type);
+    const byteSize = BinaryUtil.getTypedSize(type);
     for (let i = 0; i < properties.length; i++) {
       const Property = properties[i];
       indexMap[Property.id] = indexBufferIndex;
@@ -256,7 +307,7 @@ export function CreateIndex(
         3,
         StructPropertyTypes.Vector3
       );
-      structSize += byteSise * 3;
+      structSize += byteSize * 3;
     }
   });
 
@@ -265,7 +316,7 @@ export function CreateIndex(
 */
   structSize++;
   vector4s.forEach((properties, type) => {
-    const byteSise = BinaryUtil.getTypedSize(type);
+    const byteSize = BinaryUtil.getTypedSize(type);
     for (let i = 0; i < properties.length; i++) {
       const Property = properties[i];
       indexMap[Property.id] = indexBufferIndex;
@@ -278,7 +329,7 @@ export function CreateIndex(
         4,
         StructPropertyTypes.Vector4
       );
-      structSize += byteSise * 4;
+      structSize += byteSize * 4;
     }
   });
   /*
@@ -286,18 +337,18 @@ export function CreateIndex(
 */
   structSize++;
   bitArrays.forEach((properties) => {
-    const byteSise = Math.ceil(properties.length / 8) + 1;
+    const byteSize = Math.ceil(properties.length / 8) + 1;
     indexMap[properties.id] = indexBufferIndex;
     indexBufferIndex = SetIndexData(
       index,
       indexBufferIndex,
       structSize,
       0,
-      byteSise,
+      byteSize,
       properties.length,
       StructPropertyTypes.BitArray
     );
-    structSize += byteSise;
+    structSize += byteSize;
   });
 
   /*
